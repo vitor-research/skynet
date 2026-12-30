@@ -1,0 +1,35 @@
+name: Skynet Agent Runner
+
+on:
+  workflow_dispatch:
+    inputs:
+      task_id:
+        description: 'Task ID'
+        required: true
+        type: string
+
+jobs:
+  run-skynet-agent:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Skynet Runner Repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r skynet-runner/requirements.txt
+
+      - name: Run Skynet Agent
+        env:
+          TASK_ID: ${{ github.event.inputs.task_id }}
+          WORKER_URL: ${{ secrets.WORKER_URL }}
+          CALLBACK_SECRET: ${{ secrets.CALLBACK_SECRET }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python skynet-runner/agent.py

@@ -1,0 +1,34 @@
+# --- SENHAS, CHAVES E VARIÁVEIS DE AMBIENTE ---
+.env
+.env.*
+*.env
+*.dev.vars
+*.pem
+*.key
+*.secret
+secrets.json
+credentials.json
+token.json
+
+# --- PYTHON (Cache, Ambientes Virtuais e Logs) ---
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+*.log
+
+# --- CLOUDFLARE / NODE.JS ---
+node_modules/
+.wrangler/
+.mf/
+dist/
+build/
+.DS_Store
+Thumbs.db
+
+# --- PASTA TEMPORÁRIA DO AGENTE (Para o skynet-runner) ---
+workspace/

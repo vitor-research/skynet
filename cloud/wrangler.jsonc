@@ -1,0 +1,38 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "skynet-nexus-throw",
+  "main": "src/index.ts",
+  "compatibility_date": "2024-12-20",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "skynet-nexus-db",
+      "database_id": "c311cb4d-ef04-4e2f-9d14-9ca7a706aadc"
+    }
+  ],
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["HubRoom"]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": ["SkynetBridge"]
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "HUB_ROOM",
+        "class_name": "HubRoom"
+      },
+      {
+        "name": "SKYNET_BRIDGE",
+        "class_name": "SkynetBridge"
+      }
+    ]
+  },
+  "observability": {
+    "enabled": true
+  }
+}

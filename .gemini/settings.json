@@ -1,0 +1,45 @@
+{
+  "model": {
+    "name": "gemini-3.5-flash-lite"
+  },
+  "general": {
+    "plan": {
+      "enabled": true,
+      "modelRouting": true
+    }
+  },
+  "modelConfigs": {
+    "overrides": [
+      {
+        "match": {
+          "model": "gemini-3.5-flash-lite"
+        },
+        "modelConfig": {
+          "generateContentConfig": {
+            "thinkingConfig": {
+              "thinkingLevel": "LOW"
+            }
+          }
+        }
+      },
+      {
+        "match": {
+          "overrideScope": "plan"
+        },
+        "modelConfig": {
+          "model": "gemini-3.5-flash-lite",
+          "generateContentConfig": {
+            "thinkingConfig": {
+              "thinkingLevel": "HIGH"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "ui": {
+    "footer": {
+      "hideContextPercentage": false
+    }
+  }
+}
