@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SKYNET // HOLO-LAB 3D v3</title>
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Fontes Sci-Fi e Monospace -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Orbitron:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Three.js r128 + OrbitControls via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    :root {
+      --holo-accent: #00f0ff;
+      --holo-accent-soft: rgba(0, 240, 255, 0.14);
+      --holo-royal: #4169e1;
+      --hud-bg: rgba(4, 7, 13, 0.80);
+      --hud-border: rgba(0, 240, 255, 0.24);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 40%, #0b162a 0%, #04070d 62%, #020408 100%);
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+    }
+
+    .font-hud { font-family: 'Orbitron', sans-serif; }
+    .font-mono-code { font-family: 'JetBrains Mono', monospace; }
+
+    /* Overlay sutil de scanlines no HUD */
+    .hud-scanlines {
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(255, 255, 255, 0.012) 0px,
+        rgba(255, 255, 255, 0.012) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      pointer-events: none;
+    }
+
+    .glass-hud {
+      background: var(--hud-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--hud-border);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6), inset 0 0 20px rgba(0, 240, 255, 0.035);
+    }
+
+    .mode-btn {
+      transition: all 0.18s ease;
+      border: 1px solid rgba(65, 105, 225, 0.28);
+      background: rgba(10, 18, 34, 0.55);
+    }
+    .mode-btn:hover {
+      border-color: var(--holo-accent);
+      background: rgba(10, 25, 48, 0.85);
+      color: #fff;
+    }
+    .mode-btn.active {
+      border-color: var(--holo-accent);
+      background: var(--holo-accent-soft);
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(0, 240, 255, 0.2);
+    }
+
+    .tab-btn {
+      transition: all 0.18s ease;
+      border-bottom: 2px solid transparent;
+    }
+    .tab-btn.active {
+      color: var(--holo-accent);
+      border-bottom-color: var(--holo-accent);
+      background: rgba(0, 240, 255, 0.06);
+    }
+
+    .chip-btn {
+      transition: all 0.18s ease;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: rgba(15, 23, 42, 0.55);
+    }
+    .chip-btn:hover { border-color: var(--holo-accent); color: #fff; }
+    .chip-btn.active {
+      border-color: var(--holo-accent);
+      background: var(--holo-accent-soft);
+      color: #fff;
+    }
+
+    /* Sliders */
+    input[type="range"].holo-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 9999px;
+      background: rgba(148, 163, 184, 0.26);
+      outline: none;
+    }
+    input[type="range"].holo-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: var(--holo-accent);
+      border: 2px solid #04070d;
+      box-shadow: 0 0 10px var(--holo-accent);
+      cursor: pointer;
+    }
+    input[type="range"].holo-slider::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: var(--holo-accent);
+      border: 2px solid #04070d;
+      box-shadow: 0 0 10px var(--holo-accent);
+      cursor: pointer;
+    }
+
+    .hud-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .hud-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.35); border-radius: 9999px; }
+    .hud-scroll::-webkit-scrollbar-thumb { background: rgba(0, 240, 255, 0.35); border-radius: 9999px; }
+
+    /* Retículas táticas nos cantos */
+    .corner {
+      position: fixed;
+      width: 16px;
+      height: 16px;
+      pointer-events: none;
+      z-index: 15;
+      border-color: var(--holo-accent);
+      opacity: 0.45;
+    }
+    .c-tl { top: 8px; left: 8px; border-top: 2px solid; border-left: 2px solid; }
+    .c-tr { top: 8px; right: 8px; border-top: 2px solid; border-right: 2px solid; }
+    .c-bl { bottom: 8px; left: 8px; border-bottom: 2px solid; border-left: 2px solid; }
+    .c-br { bottom: 8px; right: 8px; border-bottom: 2px solid; border-right: 2px solid; }
+  </style>
+</head>
+<body>
+  <!-- Retículas -->
+  <div class="corner c-tl"></div>
+  <div class="corner c-tr"></div>
+  <div class="corner c-bl"></div>
+  <div class="corner c-br"></div>
+
+  <!-- Scanlines overlay -->
+  <div class="fixed inset-0 z-10 hud-scanlines"></div>
+
+  <!-- Viewport 3D -->
+  <div id="canvas-container" class="fixed inset-0 z-0 w-full h-full"></div>
+
+  <!-- Fallback WebGL -->
+  <div id="webgl-fallback" class="hidden fixed inset-0 z-50 flex items-center justify-center p-6 bg-[#04070d]">
+    <div class="glass-hud rounded-2xl p-6 max-w-sm text-center">
+      <h2 class="font-hud text-sm font-bold text-white mb-2">WebGL Indisponível</h2>
+      <p class="text-xs text-slate-300">Ative a aceleração gráfica 3D no navegador para visualizar os hologramas.</p>
+    </div>
+  </div>
+
+  <!-- Header Superior -->
+  <header class="fixed top-2.5 left-2.5 right-2.5 sm:top-3.5 sm:left-4 sm:right-4 z-20 flex items-center justify-between gap-2 pointer-events-none">
+    <div class="glass-hud rounded-xl px-3 py-2 sm:px-4 flex items-center gap-2.5 pointer-events-auto">
+      <div class="relative flex h-2.5 w-2.5 shrink-0">
+        <span class="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75" style="background: var(--holo-accent);"></span>
+        <span class="relative inline-flex rounded-full h-2.5 w-2.5" style="background: var(--holo-accent);"></span>
+      </div>
+      <div class="min-w-0">
+        <h1 class="font-hud text-[11px] sm:text-sm font-bold tracking-widest text-white leading-none truncate">
+          SKYNET <span class="opacity-45">//</span> <span style="color: var(--holo-accent);">HOLO-LAB 3D</span> <span class="text-[10px] opacity-70">v3</span>
+        </h1>
+        <p class="text-[9px] sm:text-[10px] font-mono-code text-slate-400 mt-0.5 leading-none">
+          COMPILADOR LEGO JSON &bull; <span id="fps-counter">60 FPS</span> &bull; <span id="parts-counter">0 PEÇAS</span>
+        </p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+      <button id="btn-toggle-catalog" class="glass-hud rounded-xl px-2.5 sm:px-3 py-2 text-[10px] sm:text-[11px] font-mono-code text-white hover:border-cyan-400 transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+          <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
+        </svg>
+        <span class="hidden sm:inline">16 Modos</span>
+      </button>
+
+      <button id="btn-randomize" class="glass-hud rounded-xl px-2.5 sm:px-3 py-2 text-[10px] sm:text-[11px] font-mono-code text-white hover:border-cyan-400 transition flex items-center gap-1.5" title="Aleatorizar variação da estrutura atual">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/>
+        </svg>
+        <span class="hidden md:inline">Aleatorizar</span>
+      </button>
+
+      <button id="btn-reset-cam" class="glass-hud rounded-xl px-2.5 py-2 text-[10px] sm:text-[11px] font-mono-code text-slate-200 hover:text-white transition" title="Resetar câmera">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>
+        </svg>
+      </button>
+
+      <button id="btn-toggle-panel" class="glass-hud rounded-xl px-2.5 sm:px-3 py-2 text-[10px] sm:text-[11px] font-mono-code text-white transition flex items-center gap-1.5" style="border-color: var(--holo-accent);">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/>
+        </svg>
+        <span class="hidden sm:inline">Painel</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Indicador de Modo Ativo + Estados do Núcleo Cognitivo -->
+  <div class="fixed top-[60px] left-2.5 sm:top-[68px] sm:left-4 z-20 flex flex-wrap items-center gap-2 pointer-events-none max-w-[calc(100vw-20px)]">
+    <div class="glass-hud rounded-xl px-3 py-1.5 text-[10px] sm:text-[11px] font-mono-code text-slate-300 pointer-events-auto flex items-center gap-2">
+      <span id="active-cat-badge" class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase text-black" style="background: var(--holo-accent);">HUD</span>
+      <span id="active-mode-name" class="text-white font-semibold">Núcleo Cognitivo</span>
+    </div>
+
+    <div id="ai-state-bar" class="glass-hud rounded-xl p-1 flex items-center gap-1 pointer-events-auto">
+      <button data-ai-state="ouvindo" class="chip-btn active rounded-lg px-2 py-0.5 text-[10px] font-mono-code font-semibold text-slate-300">Ouvindo</button>
+      <button data-ai-state="pensando" class="chip-btn rounded-lg px-2 py-0.5 text-[10px] font-mono-code font-semibold text-slate-300">Pensando</button>
+      <button data-ai-state="alerta" class="chip-btn rounded-lg px-2 py-0.5 text-[10px] font-mono-code font-semibold text-slate-300">Alerta</button>
+    </div>
+  </div>
+
+  <!-- Menu Lateral Esquerdo Recolhível: Catálogo de 16 Modos -->
+  <aside id="catalog-panel" class="fixed top-[102px] left-2.5 sm:top-[110px] sm:left-4 bottom-3 sm:bottom-4 w-[min(265px,calc(100vw-20px))] z-30 glass-hud rounded-2xl flex flex-col overflow-hidden transition-all duration-300 ease-out">
+    <div class="px-3.5 py-2.5 border-b border-slate-700/60 flex items-center justify-between shrink-0">
+      <div>
+        <h2 class="font-hud text-[11px] font-bold tracking-widest text-white">CATÁLOGO // 16 MODOS</h2>
+        <p class="text-[10px] font-mono-code text-slate-400">Presets compilados em JSON</p>
+      </div>
+      <button id="btn-close-catalog" class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/70 transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div id="catalog-list" class="flex-1 overflow-y-auto hud-scroll p-3 space-y-3"></div>
+  </aside>
+
+  <!-- Painel Lateral Direito Flutuante Recolhível -->
+  <aside id="right-panel" class="fixed top-[60px] right-2.5 sm:top-[68px] sm:right-4 bottom-3 sm:bottom-4 w-[min(350px,calc(100vw-20px))] z-30 glass-hud rounded-2xl flex flex-col overflow-hidden transition-all duration-300 ease-out">
+    <!-- Cabeçalho com Abas -->
+    <div class="border-b border-slate-700/60 shrink-0">
+      <div class="px-3.5 py-2 flex items-center justify-between">
+        <h2 class="font-hud text-[11px] font-bold tracking-widest text-white">LAB CONTROL</h2>
+        <button id="btn-close-panel" class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/70 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="grid grid-cols-3 text-[10px] font-mono-code font-semibold text-slate-400 border-t border-slate-800/80">
+        <button data-tab="shader" class="tab-btn active py-2">Shader</button>
+        <button data-tab="json" class="tab-btn py-2">Editor JSON</button>
+        <button data-tab="lego" class="tab-btn py-2">+ LEGO</button>
+      </div>
+    </div>
+
+    <!-- Conteúdo Aba: Shader -->
+    <div id="tab-shader" class="flex-1 overflow-y-auto hud-scroll p-3.5 space-y-4">
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <label class="text-[10px] font-mono-code uppercase tracking-wider text-slate-400">Cor do Holograma</label>
+          <span id="color-hex-label" class="text-[10px] font-mono-code text-white">#00f0ff</span>
+        </div>
+        <div class="grid grid-cols-5 gap-2">
+          <button data-color="#00f0ff" class="color-swatch h-8 rounded-xl border-2 border-white transition hover:scale-105" style="background:#00f0ff;" title="Ciano"></button>
+          <button data-color="#4169e1" class="color-swatch h-8 rounded-xl border-2 border-transparent transition hover:scale-105" style="background:#4169e1;" title="Azul Royal"></button>
+          <button data-color="#22c55e" class="color-swatch h-8 rounded-xl border-2 border-transparent transition hover:scale-105" style="background:#22c55e;" title="Verde Bio"></button>
+          <button data-color="#fbbf24" class="color-swatch h-8 rounded-xl border-2 border-transparent transition hover:scale-105" style="background:#fbbf24;" title="Âmbar"></button>
+          <button data-color="#d946ef" class="color-swatch h-8 rounded-xl border-2 border-transparent transition hover:scale-105" style="background:#d946ef;" title="Magenta"></button>
+        </div>
+      </div>
+
+      <div>
+        <div class="flex justify-between mb-1">
+          <label for="slider-fresnel" class="text-[10px] font-mono-code uppercase tracking-wider text-slate-400">Intensidade Fresnel</label>
+          <span id="val-fresnel" class="text-[10px] font-mono-code text-white">1.20</span>
+        </div>
+        <input id="slider-fresnel" type="range" min="0.3" max="2.6" step="0.05" value="1.2" class="holo-slider" />
+      </div>
+
+      <div>
+        <div class="flex justify-between mb-1">
+          <label for="slider-scanline" class="text-[10px] font-mono-code uppercase tracking-wider text-slate-400">Velocidade Scanlines</label>
+          <span id="val-scanline" class="text-[10px] font-mono-code text-white">4.5</span>
+        </div>
+        <input id="slider-scanline" type="range" min="0.0" max="12.0" step="0.5" value="4.5" class="holo-slider" />
+      </div>
+
+      <div>
+        <div class="flex justify-between mb-1">
+          <label for="slider-speed" class="text-[10px] font-mono-code uppercase tracking-wider text-slate-400">Velocidade Animação</label>
+          <span id="val-speed" class="text-[10px] font-mono-code text-white">1.0x</span>
+        </div>
+        <input id="slider-speed" type="range" min="0.1" max="2.5" step="0.1" value="1.0" class="holo-slider" />
+      </div>
+
+      <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/60 border border-slate-700/60 cursor-pointer">
+        <span class="text-[11px] font-mono-code text-slate-200">Wireframe Overlay</span>
+        <input id="toggle-wireframe" type="checkbox" checked class="w-4 h-4 accent-cyan-400 rounded cursor-pointer" />
+      </label>
+
+      <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/60 border border-slate-700/60 cursor-pointer">
+        <span class="text-[11px] font-mono-code text-slate-200">Auto-Rotação da Câmera</span>
+        <input id="toggle-autorotate" type="checkbox" class="w-4 h-4 accent-cyan-400 rounded cursor-pointer" />
+      </label>
+
+      <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800/80 text-[10px] font-mono-code text-slate-400 leading-relaxed">
+        <span class="text-cyan-300 font-semibold">Dica:</span> Qualquer peça adicionada na aba <span class="text-white">+ LEGO</span> ou editada no <span class="text-white">Editor JSON</span> recebe automaticamente este shader Fresnel + scanlines.
+      </div>
+    </div>
+
+    <!-- Conteúdo Aba: Editor / Compilador JSON -->
+    <div id="tab-json" class="hidden flex-1 flex flex-col p-3.5 gap-2.5 overflow-hidden">
+      <div class="flex items-center justify-between shrink-0">
+        <span class="text-[10px] font-mono-code uppercase tracking-wider text-slate-400">Schema DSL / LEGO JSON</span>
+        <span id="json-status" class="text-[10px] font-mono-code text-emerald-400">Válido</span>
+      </div>
+      <textarea id="json-editor" spellcheck="false" class="flex-1 w-full rounded-xl p-2.5 bg-[#02050b] border border-slate-700/80 text-[10.5px] leading-relaxed font-mono-code text-cyan-200 focus:outline-none focus:border-cyan-400 resize-none hud-scroll"></textarea>
+      <div class="grid grid-cols-2 gap-2 shrink-0">
+        <button id="btn-compile-json" class="rounded-xl py-2 text-[11px] font-mono-code font-semibold text-black transition hover:brightness-110" style="background: var(--holo-accent);">
+          Compilar JSON
+        </button>
+        <button id="btn-copy-json" class="rounded-xl py-2 text-[11px] font-mono-code font-semibold text-white bg-slate-800 border border-slate-600/80 hover:border-cyan-400 transition">
+          Copiar JSON
+        </button>
+      </div>
+    </div>
+
+    <!-- Conteúdo Aba: + LEGO (Construtor Rápido) -->
+    <div id="tab-lego" class="hidden flex-1 overflow-y-auto hud-scroll p-3.5 space-y-3">
+      <p class="text-[10px] font-mono-code text-slate-400">Adicione uma primitiva ou repetidor paramétrico diretamente na cena JSON atual:</p>
+
+      <div>
+        <label class="block text-[10px] font-mono-code uppercase text-slate-400 mb-1">Primitiva</label>
+        <select id="lego-type" class="w-full rounded-xl px-2.5 py-2 bg-slate-900 border border-slate-700 text-xs font-mono-code text-white focus:outline-none focus:border-cyan-400">
+          <option value="box">box (Cubo/Bloco)</option>
+          <option value="sphere">sphere (Esfera)</option>
+          <option value="cylinder">cylinder (Cilindro)</option>
+          <option value="cone">cone (Cone)</option>
+          <option value="torus">torus (Toro/Anel 3D)</option>
+          <option value="torusKnot">torusKnot (Nó Toroidal)</option>
+          <option value="octahedron">octahedron (Octaedro)</option>
+          <option value="icosahedron">icosahedron (Icosaedro)</option>
+          <option value="dodecahedron">dodecahedron (Dodecaedro)</option>
+          <option value="ring">ring (Anel Plano)</option>
+          <option value="tube_arc">tube_arc (Arco Tubular)</option>
+          <option value="spring">spring (Mola / Espiral)</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-[10px] font-mono-code uppercase text-slate-400 mb-1">Repetidor Paramétrico</label>
+        <select id="lego-repeat" class="w-full rounded-xl px-2.5 py-2 bg-slate-900 border border-slate-700 text-xs font-mono-code text-white focus:outline-none focus:border-cyan-400">
+          <option value="none">Nenhum (peça única)</option>
+          <option value="array_line">array_line (Linha)</option>
+          <option value="array_ring">array_ring (Anel Orbital)</option>
+          <option value="array_grid">array_grid (Grade)</option>
+          <option value="helix">helix (Hélice / Espiral)</option>
+        </select>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[10px] font-mono-code uppercase text-slate-400 mb-1">Animação</label>
+          <select id="lego-anim" class="w-full rounded-xl px-2.5 py-2 bg-slate-900 border border-slate-700 text-xs font-mono-code text-white focus:outline-none focus:border-cyan-400">
+            <option value="none">none</option>
+            <option value="spin">spin</option>
+            <option value="float">float</option>
+            <option value="pulse">pulse</option>
+            <option value="orbit">orbit</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[10px] font-mono-code uppercase text-slate-400 mb-1">Qtd (Repetidor)</label>
+          <input id="lego-count" type="number" min="2" max="24" value="6" class="w-full rounded-xl px-2.5 py-2 bg-slate-900 border border-slate-700 text-xs font-mono-code text-white focus:outline-none focus:border-cyan-400" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[10px] font-mono-code uppercase text-slate-400 mb-1">Altura Y</label>
+          <input id="lego-y" type="number" step="0.2" value="1.5" class="w-full rounded-xl px-2.5 py-2 bg-slate-900 border border-slate-700 text-xs font-mono-code text-white focus:outline-none focus:border-cyan-400" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-mono-code uppercase text-slate-400 mb-1">Raio / Espaço</label>
+          <input id="lego-radius" type="number" step="0.2" value="2.2" class="w-full rounded-xl px-2.5 py-2 bg-slate-900 border border-slate-700 text-xs font-mono-code text-white focus:outline-none focus:border-cyan-400" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button id="btn-add-lego" class="rounded-xl py-2.5 text-[11px] font-mono-code font-semibold text-black transition hover:brightness-110" style="background: var(--holo-accent);">
+          + Adicionar Peça
+        </button>
+        <button id="btn-clear-lego" class="rounded-xl py-2.5 text-[11px] font-mono-code font-semibold text-rose-300 bg-rose-950/40 border border-rose-500/40 hover:border-rose-400 transition">
+          Limpar Cena
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Toast de Feedback -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 glass-hud rounded-xl px-4 py-2 text-xs font-mono-code text-white opacity-0 pointer-events-none transition-opacity duration-200" style="border-color: var(--holo-accent);">
+    Pronto!
+  </div>
+
+  <script>
+    /**
+     * SKYNET // HOLO-LAB 3D v3
+     * Compilador Universal de Peças "LEGO" 3D + 16 Modos em JSON
+     */
+
+    // =========================================================
+    // 1. ESTADO GLOBAL
+    // =========================================================
+    const state = {
+      activeMode: 'ai_core',
+      colorHex: '#00f0ff',
+      fresnelIntensity: 1.2,
+      scanlineSpeed: 4.5,
+      animSpeed: 1.0,
+      wireframe: true,
+      autoRotate: false,
+      aiState: 'ouvindo',
+      currentJSON: null
+    };
+
+    const AI_STATE_MAP = {
+      ouvindo:  { color: '#00f0ff', speed: 1.0 },
+      pensando: { color: '#d946ef', speed: 2.0 },
+      alerta:   { color: '#fbbf24', speed: 3.1 }
+    };
+
+    // Referências Three.js
+    let scene, camera, renderer, controls, clock, compiledRoot, floorGrid;
+    let holoMaterials = [];
+    let wireOverlays = [];
+    let wireMat = null;
+    let animatedItems = [];
+    let totalMeshes = 0;
+    let elapsedTime = 0;
+    let frameCount = 0;
+    let lastFpsCheck = performance.now();
+
+    // =========================================================
+    // 2. CATÁLOGO DOS 16 MODOS (ESCRITOS NO SCHEMA JSON LEGO)
+    // =========================================================
+    const MODES = [
+      // --- ARQUITETURA / OBJETOS (4) ---
+      {
+        id: 'casa_modular', category: 'Arquitetura / Objetos', name: 'Casa Modular',
+        cam: [5.8, 3.8, 6.4], target: [0, 1.1, 0],
+        spec: {
+          name: 'Casa Modular', color: '#00f0ff',
+          parts: [
+            { type: 'box', args: [2.8, 0.16, 2.4], pos: [0, 0.08, 0] },
+            { type: 'box', args: [2.4, 1.0, 2.0], pos: [0, 0.66, 0] },
+            { type: 'box', args: [2.4, 0.95, 2.0], pos: [0, 1.63, 0] },
+            { type: 'cone', args: [1.95, 1.1, 4], pos: [0, 2.65, 0], rot: [0, 0.785, 0] },
+            { type: 'box', args: [0.3, 0.75, 0.3], pos: [0.7, 2.6, -0.4] },
+            { type: 'box', args: [0.45, 0.7, 0.08], pos: [0, 0.5, 1.02] },
+            { type: 'box', args: [0.4, 0.38, 0.08], pos: [-0.65, 1.65, 1.02], repeat: { mode: 'array_line', count: 2, step: [1.3, 0, 0] } },
+            { type: 'cylinder', args: [0.08, 0.12, 0.7, 6], pos: [2.0, 0.35, 0.3] },
+            { type: 'cone', args: [0.5, 1.1, 6], pos: [2.0, 1.15, 0.3] }
+          ]
+        }
+      },
+      {
+        id: 'castelo_flutuante', category: 'Arquitetura / Objetos', name: 'Castelo Flutuante',
+        cam: [7.2, 4.6, 8.2], target: [0, 1.6, 0],
+        spec: {
+          name: 'Castelo Flutuante', color: '#4169e1',
+          parts: [
+            { type: 'cone', args: [2.6, 2.2, 7], pos: [0, 0.3, 0], rot: [3.1416, 0, 0], anim: 'float' },
+            { type: 'cylinder', args: [2.4, 2.6, 0.3, 8], pos: [0, 1.5, 0], anim: 'float' },
+            { type: 'box', args: [1.6, 1.5, 1.6], pos: [0, 2.4, 0], anim: 'float' },
+            { type: 'cylinder', args: [0.32, 0.38, 2.1, 8], pos: [0, 2.6, 0], repeat: { mode: 'array_ring', count: 4, radius: 1.55 }, anim: 'float' },
+            { type: 'cone', args: [0.48, 0.9, 8], pos: [0, 4.0, 0], repeat: { mode: 'array_ring', count: 4, radius: 1.55 }, anim: 'float' },
+            { type: 'torus', args: [3.1, 0.04, 8, 64], pos: [0, 1.5, 0], rot: [1.57, 0, 0], anim: 'spin' },
+            { type: 'octahedron', args: [0.38, 0], pos: [0, 4.3, 0], anim: 'pulse' }
+          ]
+        }
+      },
+      {
+        id: 'mini_cidade', category: 'Arquitetura / Objetos', name: 'Mini-Cidade',
+        cam: [8.4, 6.2, 9.0], target: [0, 0.8, 0],
+        spec: {
+          name: 'Mini-Cidade', color: '#00f0ff',
+          parts: [
+            { type: 'box', args: [0.65, 1.4, 0.65], pos: [0, 0.7, 0], repeat: { mode: 'array_grid', cols: 4, rows: 4, spacing: 1.65 } },
+            { type: 'cylinder', args: [0.12, 0.35, 4.2, 8], pos: [0, 2.1, 0] },
+            { type: 'torus', args: [1.1, 0.03, 8, 48], pos: [0, 3.6, 0], rot: [1.57, 0, 0], anim: 'spin' },
+            { type: 'sphere', args: [0.12, 8, 8], pos: [0, 0.4, 0], repeat: { mode: 'array_ring', count: 10, radius: 3.4 }, anim: 'orbit' }
+          ]
+        }
+      },
+      {
+        id: 'torre_cibernetica', category: 'Arquitetura / Objetos', name: 'Torre Cibernética',
+        cam: [6.0, 4.2, 7.6], target: [0, 2.2, 0],
+        spec: {
+          name: 'Torre Cibernética', color: '#00f0ff',
+          parts: [
+            { type: 'cylinder', args: [1.2, 1.8, 0.6, 6], pos: [0, 0.3, 0] },
+            { type: 'cylinder', args: [0.65, 1.0, 3.4, 6], pos: [0, 2.3, 0] },
+            { type: 'torus', args: [1.35, 0.06, 8, 36], pos: [0, 1.2, 0], rot: [1.57, 0, 0], repeat: { mode: 'array_line', count: 4, step: [0, 0.85, 0] }, anim: 'spin' },
+            { type: 'octahedron', args: [0.45, 0], pos: [0, 4.75, 0], anim: 'pulse' },
+            { type: 'cone', args: [0.1, 1.4, 6], pos: [0, 5.5, 0] }
+          ]
+        }
+      },
+
+      // --- PERSONAGENS / MÁQUINAS (5) ---
+      {
+        id: 'boneco_avatar', category: 'Personagens / Máquinas', name: 'Boneco / Avatar',
+        cam: [0, 2.2, 5.8], target: [0, 1.35, 0],
+        spec: {
+          name: 'Boneco / Avatar', color: '#00f0ff',
+          parts: [
+            { type: 'ring', args: [0.65, 0.92, 32], pos: [0, 0.02, 0], rot: [-1.57, 0, 0] },
+            { type: 'box', args: [0.25, 0.92, 0.25], pos: [-0.22, 0.46, 0] },
+            { type: 'box', args: [0.25, 0.92, 0.25], pos: [0.22, 0.46, 0] },
+            { type: 'box', args: [0.76, 0.95, 0.42], pos: [0, 1.44, 0] },
+            { type: 'octahedron', args: [0.14, 0], pos: [0, 1.54, 0.24], anim: 'pulse' },
+            { type: 'box', args: [0.22, 0.78, 0.22], pos: [-0.55, 1.46, 0], rot: [0, 0, 0.14] },
+            { type: 'box', args: [0.22, 0.78, 0.22], pos: [0.58, 1.75, 0], rot: [0, 0, -2.5], anim: 'float' },
+            { type: 'box', args: [0.52, 0.48, 0.46], pos: [0, 2.22, 0] },
+            { type: 'box', args: [0.44, 0.12, 0.08], pos: [0, 2.26, 0.24] },
+            { type: 'cylinder', args: [0.02, 0.02, 0.45, 6], pos: [0.16, 2.66, 0] }
+          ]
+        }
+      },
+      {
+        id: 'drone_tatico', category: 'Personagens / Máquinas', name: 'Drone Tático',
+        cam: [4.2, 2.8, 5.4], target: [0, 1.8, 0],
+        spec: {
+          name: 'Drone Tático', color: '#00f0ff',
+          parts: [
+            { type: 'octahedron', args: [0.65, 1], pos: [0, 2.0, 0], scale: [1.3, 0.48, 1.3], anim: 'float' },
+            { type: 'torus', args: [0.48, 0.03, 8, 24], pos: [0, 2.08, 0], rot: [1.57, 0, 0], repeat: { mode: 'array_ring', count: 4, radius: 1.45 }, anim: 'spin' },
+            { type: 'box', args: [0.85, 0.03, 0.1], pos: [0, 2.1, 0], repeat: { mode: 'array_ring', count: 4, radius: 1.45 }, anim: 'spin' },
+            { type: 'cone', args: [1.1, 2.0, 24], pos: [0, 0.9, 0], anim: 'pulse' }
+          ]
+        }
+      },
+      {
+        id: 'hovercar', category: 'Personagens / Máquinas', name: 'Hovercar',
+        cam: [4.8, 2.3, 5.6], target: [0, 0.9, 0],
+        spec: {
+          name: 'Hovercar', color: '#00f0ff',
+          parts: [
+            { type: 'box', args: [1.5, 0.44, 3.2], pos: [0, 0.9, 0], anim: 'float' },
+            { type: 'box', args: [1.18, 0.38, 1.7], pos: [0, 1.28, -0.15], anim: 'float' },
+            { type: 'torus', args: [0.28, 0.04, 8, 20], pos: [-0.68, 0.62, 1.05], rot: [1.57, 0, 0], anim: 'pulse' },
+            { type: 'torus', args: [0.28, 0.04, 8, 20], pos: [0.68, 0.62, 1.05], rot: [1.57, 0, 0], anim: 'pulse' },
+            { type: 'torus', args: [0.28, 0.04, 8, 20], pos: [-0.68, 0.62, -1.05], rot: [1.57, 0, 0], anim: 'pulse' },
+            { type: 'torus', args: [0.28, 0.04, 8, 20], pos: [0.68, 0.62, -1.05], rot: [1.57, 0, 0], anim: 'pulse' },
+            { type: 'box', args: [1.3, 0.08, 0.08], pos: [0, 0.92, 1.64], anim: 'float' }
+          ]
+        }
+      },
+      {
+        id: 'mech_bipede', category: 'Personagens / Máquinas', name: 'Mech Bípede',
+        cam: [5.4, 3.2, 6.8], target: [0, 1.7, 0],
+        spec: {
+          name: 'Mech Bípede', color: '#fbbf24',
+          parts: [
+            { type: 'box', args: [0.46, 1.2, 0.5], pos: [-0.62, 0.6, 0] },
+            { type: 'box', args: [0.46, 1.2, 0.5], pos: [0.62, 0.6, 0] },
+            { type: 'box', args: [1.55, 1.15, 1.0], pos: [0, 1.85, 0] },
+            { type: 'sphere', args: [0.35, 12, 12], pos: [0, 1.9, 0.48], anim: 'pulse' },
+            { type: 'cylinder', args: [0.14, 0.14, 1.45, 8], pos: [-1.08, 1.95, 0.45], rot: [1.57, 0, 0] },
+            { type: 'cylinder', args: [0.14, 0.14, 1.45, 8], pos: [1.08, 1.95, 0.45], rot: [1.57, 0, 0] },
+            { type: 'box', args: [0.85, 0.55, 0.68], pos: [0, 2.75, 0] }
+          ]
+        }
+      },
+      {
+        id: 'foguete_espacial', category: 'Personagens / Máquinas', name: 'Foguete Espacial',
+        cam: [4.8, 3.0, 7.6], target: [0, 2.0, 0],
+        spec: {
+          name: 'Foguete Espacial', color: '#00f0ff',
+          parts: [
+            { type: 'cylinder', args: [0.46, 0.54, 2.6, 12], pos: [0, 2.0, 0] },
+            { type: 'cone', args: [0.46, 1.15, 12], pos: [0, 3.87, 0] },
+            { type: 'cylinder', args: [0.03, 0.06, 0.7, 6], pos: [0, 4.75, 0] },
+            { type: 'box', args: [0.08, 0.85, 0.55], pos: [0, 1.05, 0], repeat: { mode: 'array_ring', count: 4, radius: 0.62 } },
+            { type: 'cone', args: [0.42, 1.2, 12], pos: [0, 0.25, 0], rot: [3.1416, 0, 0], anim: 'pulse' }
+          ]
+        }
+      },
+
+      // --- IMPOSSÍVEL / COSMOS (4) ---
+      {
+        id: 'tesserato_4d', category: 'Impossível / Cosmos', name: 'Tesserato 4D',
+        cam: [4.6, 3.4, 5.8], target: [0, 1.8, 0],
+        spec: {
+          name: 'Tesserato 4D', color: '#d946ef',
+          parts: [
+            { type: 'box', args: [2.4, 2.4, 2.4], pos: [0, 1.9, 0], anim: 'spin' },
+            { type: 'box', args: [1.3, 1.3, 1.3], pos: [0, 1.9, 0], anim: 'pulse' },
+            { type: 'octahedron', args: [0.65, 0], pos: [0, 1.9, 0], anim: 'spin' },
+            { type: 'torus', args: [2.1, 0.03, 8, 48], pos: [0, 1.9, 0], rot: [0.78, 0.78, 0], anim: 'orbit' }
+          ]
+        }
+      },
+      {
+        id: 'reator_dyson', category: 'Impossível / Cosmos', name: 'Reator de Dyson',
+        cam: [5.4, 3.4, 6.8], target: [0, 2.0, 0],
+        spec: {
+          name: 'Reator de Dyson', color: '#fbbf24',
+          parts: [
+            { type: 'icosahedron', args: [0.95, 1], pos: [0, 2.0, 0], anim: 'pulse' },
+            { type: 'torus', args: [1.75, 0.06, 10, 64], pos: [0, 2.0, 0], rot: [0.4, 0, 0], anim: 'spin' },
+            { type: 'torus', args: [2.25, 0.05, 10, 64], pos: [0, 2.0, 0], rot: [-0.8, 0.5, 0], anim: 'spin' },
+            { type: 'torus', args: [2.75, 0.04, 10, 64], pos: [0, 2.0, 0], rot: [1.57, 0.3, 0], anim: 'spin' },
+            { type: 'box', args: [0.22, 0.22, 0.22], pos: [0, 2.0, 0], repeat: { mode: 'array_ring', count: 12, radius: 2.25 }, anim: 'orbit' }
+          ]
+        }
+      },
+      {
+        id: 'dna_biodigital', category: 'Impossível / Cosmos', name: 'DNA Bio-Digital',
+        cam: [5.0, 3.4, 6.8], target: [0, 2.1, 0],
+        spec: {
+          name: 'DNA Bio-Digital', color: '#22c55e',
+          parts: [
+            { type: 'sphere', args: [0.16, 10, 10], pos: [0, 0.4, 0], repeat: { mode: 'helix', count: 18, radius: 1.05, height: 3.6, turns: 2.0 }, anim: 'spin' },
+            { type: 'sphere', args: [0.16, 10, 10], pos: [0, 0.4, 0], rot: [0, 3.1416, 0], repeat: { mode: 'helix', count: 18, radius: 1.05, height: 3.6, turns: 2.0 }, anim: 'spin' },
+            { type: 'spring', args: [1.05, 3.6, 2.0], pos: [0, 2.2, 0], anim: 'spin' }
+          ]
+        }
+      },
+      {
+        id: 'portal_dimensional', category: 'Impossível / Cosmos', name: 'Portal Dimensional',
+        cam: [0, 2.6, 7.2], target: [0, 2.0, 0],
+        spec: {
+          name: 'Portal Dimensional', color: '#d946ef',
+          parts: [
+            { type: 'torus', args: [2.05, 0.16, 12, 64], pos: [0, 2.1, 0], anim: 'spin' },
+            { type: 'torusKnot', args: [1.1, 0.16, 96, 16], pos: [0, 2.1, 0], anim: 'spin' },
+            { type: 'tube_arc', args: [2.45], pos: [0, 0.2, 0] },
+            { type: 'octahedron', args: [0.22, 0], pos: [0, 2.1, 0], repeat: { mode: 'array_ring', count: 8, radius: 2.5 }, anim: 'orbit' }
+          ]
+        }
+      },
+
+      // --- HUD / DADOS (3) ---
+      {
+        id: 'ai_core', category: 'HUD / Dados', name: 'Núcleo Cognitivo',
+        cam: [0, 2.0, 7.4], target: [0, 1.8, 0],
+        spec: {
+          name: 'Núcleo Cognitivo', color: '#00f0ff',
+          parts: [
+            { type: 'icosahedron', args: [1.15, 2], pos: [0, 1.9, 0], anim: 'pulse' },
+            { type: 'torus', args: [1.95, 0.035, 10, 64], pos: [0, 1.9, 0], rot: [1.1, 0.2, 0], anim: 'spin' },
+            { type: 'torus', args: [2.45, 0.025, 10, 64], pos: [0, 1.9, 0], rot: [-0.8, 0.5, 0], anim: 'spin' },
+            { type: 'dodecahedron', args: [0.16, 0], pos: [0, 1.9, 0], repeat: { mode: 'array_ring', count: 10, radius: 2.9 }, anim: 'orbit' }
+          ]
+        }
+      },
+      {
+        id: 'grafo_memoria', category: 'HUD / Dados', name: 'Grafo de Memória 3D',
+        cam: [0, 2.8, 8.2], target: [0, 1.8, 0],
+        spec: {
+          name: 'Grafo de Memória 3D', color: '#00f0ff',
+          parts: [
+            { type: 'octahedron', args: [0.42, 1], pos: [0, 1.9, 0], anim: 'pulse' },
+            { type: 'sphere', args: [0.22, 10, 10], pos: [0, 1.9, 0], repeat: { mode: 'array_ring', count: 8, radius: 2.3 }, anim: 'orbit' },
+            { type: 'sphere', args: [0.16, 10, 10], pos: [0, 2.8, 0], repeat: { mode: 'array_ring', count: 6, radius: 1.4 }, anim: 'spin' },
+            { type: 'torus', args: [2.3, 0.02, 8, 64], pos: [0, 1.9, 0], rot: [1.57, 0, 0] }
+          ]
+        }
+      },
+      {
+        id: 'radar_scanner', category: 'HUD / Dados', name: 'Radar / Scanner de Volume',
+        cam: [0, 2.6, 7.6], target: [0, 1.9, 0],
+        spec: {
+          name: 'Radar / Scanner de Volume', color: '#00f0ff',
+          parts: [
+            { type: 'sphere', args: [1.9, 20, 14], pos: [0, 2.0, 0], anim: 'spin' },
+            { type: 'ring', args: [0.15, 2.45, 48], pos: [0, 2.0, 0], rot: [1.57, 0, 0], anim: 'float' },
+            { type: 'torus', args: [2.5, 0.03, 8, 64], pos: [0, 2.0, 0], rot: [1.57, 0, 0], anim: 'pulse' },
+            { type: 'cone', args: [0.95, 1.8, 24], pos: [0, 0.9, 0], anim: 'spin' }
+          ]
+        }
+      }
+    ];
+
+    // =========================================================
+    // 3. SHADER HOLOGRÁFICO GLSL (FRESNEL + SCANLINES)
+    // =========================================================
+    function createHoloMaterial(hexColor) {
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uColor: { value: new THREE.Color(hexColor) },
+          uTime: { value: 0 },
+          uFresnel: { value: state.fresnelIntensity },
+          uScanSpeed: { value: state.scanlineSpeed }
+        },
+        vertexShader: `
+          varying vec3 vNormalWorld;
+          varying vec3 vViewPos;
+          varying vec3 vWorldPos;
+          void main() {
+            vec4 worldPos = modelMatrix * vec4(position, 1.0);
+            vWorldPos = worldPos.xyz;
+            vNormalWorld = normalize(mat3(modelMatrix) * normal);
+            vec4 mvPos = viewMatrix * worldPos;
+            vViewPos = -mvPos.xyz;
+            gl_Position = projectionMatrix * mvPos;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uColor;
+          uniform float uTime;
+          uniform float uFresnel;
+          uniform float uScanSpeed;
+          varying vec3 vNormalWorld;
+          varying vec3 vViewPos;
+          varying vec3 vWorldPos;
+          void main() {
+            vec3 n = normalize(vNormalWorld);
+            vec3 v = normalize(vViewPos);
+            float fresnel = pow(1.0 - abs(dot(n, v)), 2.2) * uFresnel;
+            float scan = sin(vWorldPos.y * 28.0 - uTime * uScanSpeed) * 0.5 + 0.5;
+            float sweep = smoothstep(0.92, 1.0, sin(vWorldPos.y * 2.0 - uTime * (uScanSpeed * 0.35 + 0.3)));
+            float alpha = clamp((fresnel * 0.85 + 0.14) * (0.65 + 0.35 * scan) + sweep * 0.25, 0.0, 0.92);
+            vec3 color = uColor * (0.78 + fresnel * 1.25 + sweep * 0.8);
+            gl_FragColor = vec4(color, alpha);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide
+      });
+      holoMaterials.push(mat);
+      return mat;
+    }
+
+    // =========================================================
+    // 4. FÁBRICA DE PRIMITIVAS (12 TIPOS)
+    // =========================================================
+    function buildGeometry(type, args = []) {
+      switch (type) {
+        case 'box':          return new THREE.BoxGeometry(args[0] ?? 1, args[1] ?? 1, args[2] ?? 1);
+        case 'sphere':       return new THREE.SphereGeometry(args[0] ?? 0.6, args[1] ?? 14, args[2] ?? 12);
+        case 'cylinder':     return new THREE.CylinderGeometry(args[0] ?? 0.5, args[1] ?? 0.5, args[2] ?? 1.2, args[3] ?? 12);
+        case 'cone':         return new THREE.ConeGeometry(args[0] ?? 0.6, args[1] ?? 1.2, args[2] ?? 12);
+        case 'torus':        return new THREE.TorusGeometry(args[0] ?? 1, args[1] ?? 0.15, args[2] ?? 10, args[3] ?? 48);
+        case 'torusKnot':    return new THREE.TorusKnotGeometry(args[0] ?? 0.9, args[1] ?? 0.22, args[2] ?? 96, args[3] ?? 16);
+        case 'octahedron':   return new THREE.OctahedronGeometry(args[0] ?? 0.7, args[1] ?? 0);
+        case 'icosahedron':  return new THREE.IcosahedronGeometry(args[0] ?? 0.8, args[1] ?? 1);
+        case 'dodecahedron': return new THREE.DodecahedronGeometry(args[0] ?? 0.7, args[1] ?? 0);
+        case 'ring':         return new THREE.RingGeometry(args[0] ?? 0.5, args[1] ?? 1.0, args[2] ?? 32);
+        case 'tube_arc': {
+          const r = args[0] ?? 1.8;
+          const curve = new THREE.QuadraticBezierCurve3(
+            new THREE.Vector3(-r, 0, 0),
+            new THREE.Vector3(0, r * 1.4, 0),
+            new THREE.Vector3(r, 0, 0)
+          );
+          return new THREE.TubeGeometry(curve, 32, 0.12, 8, false);
+        }
+        case 'spring': {
+          const r = args[0] ?? 0.9;
+          const h = args[1] ?? 2.6;
+          const turns = args[2] ?? 3;
+          const pts = [];
+          for (let i = 0; i <= 80; i++) {
+            const t = i / 80;
+            const ang = t * Math.PI * 2 * turns;
+            pts.push(new THREE.Vector3(Math.cos(ang) * r, (t - 0.5) * h, Math.sin(ang) * r));
+          }
+          return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, 0.06, 6, false);
+        }
+        default: return new THREE.BoxGeometry(0.8, 0.8, 0.8);
+      }
+    }
+
+    // =========================================================
+    // 5. COMPILADOR UNIVERSAL DE CENA JSON -> THREE.JS
+    // =========================================================
+    function compileSceneJSON(spec) {
+      while (compiledRoot.children.length > 0) compiledRoot.remove(compiledRoot.children[0]);
+      holoMaterials = [];
+      wireOverlays = [];
+      animatedItems = [];
+      totalMeshes = 0;
+
+      const effectiveColor = getEffectiveColor(spec.color || state.colorHex);
+      const sharedMat = createHoloMaterial(effectiveColor);
+      wireMat.color.set(effectiveColor);
+      floorGrid.material.color.set(effectiveColor);
+
+      const parts = Array.isArray(spec.parts) ? spec.parts : [];
+      parts.forEach((p, idx) => {
+        const geo = buildGeometry(p.type, p.args);
+        const container = new THREE.Group();
+        const basePos = p.pos || [0, 0, 0];
+        const baseRot = p.rot || [0, 0, 0];
+        const baseScale = p.scale || [1, 1, 1];
+
+        const rep = p.repeat || { mode: 'none' };
+        const addInstance = (ox = 0, oy = 0, oz = 0, ry = 0) => {
+          const mesh = new THREE.Mesh(geo, sharedMat);
+          mesh.position.set(ox, oy, oz);
+          mesh.rotation.set(baseRot[0], baseRot[1] + ry, baseRot[2]);
+          mesh.scale.set(baseScale[0], baseScale[1], baseScale[2]);
+
+          const wire = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 16), wireMat);
+          wire.visible = state.wireframe;
+          mesh.add(wire);
+          wireOverlays.push(wire);
+          container.add(mesh);
+          totalMeshes++;
+        };
+
+        if (rep.mode === 'array_line') {
+          const count = Math.max(1, rep.count || 3);
+          const step = rep.step || [1.2, 0, 0];
+          for (let i = 0; i < count; i++) addInstance(step[0] * i, step[1] * i, step[2] * i);
+        } else if (rep.mode === 'array_ring') {
+          const count = Math.max(2, rep.count || 6);
+          const r = rep.radius ?? 2.0;
+          for (let i = 0; i < count; i++) {
+            const ang = (i / count) * Math.PI * 2;
+            addInstance(Math.cos(ang) * r, 0, Math.sin(ang) * r, -ang);
+          }
+        } else if (rep.mode === 'array_grid') {
+          const cols = Math.max(1, rep.cols || 3);
+          const rows = Math.max(1, rep.rows || 3);
+          const sp = rep.spacing ?? 1.4;
+          for (let x = 0; x < cols; x++) {
+            for (let z = 0; z < rows; z++) {
+              addInstance((x - (cols - 1) / 2) * sp, 0, (z - (rows - 1) / 2) * sp);
+            }
+          }
+        } else if (rep.mode === 'helix') {
+          const count = Math.max(4, rep.count || 14);
+          const r = rep.radius ?? 1.1;
+          const h = rep.height ?? 3.4;
+          const turns = rep.turns ?? 2;
+          for (let i = 0; i < count; i++) {
+            const t = i / (count - 1);
+            const ang = t * Math.PI * 2 * turns;
+            addInstance(Math.cos(ang) * r, t * h, Math.sin(ang) * r, -ang);
+          }
+        } else {
+          addInstance(0, 0, 0, 0);
+        }
+
+        container.position.set(basePos[0], basePos[1], basePos[2]);
+        compiledRoot.add(container);
+
+        if (p.anim && p.anim !== 'none') {
+          animatedItems.push({ obj: container, anim: p.anim, baseY: basePos[1], seed: idx * 0.7 });
+        }
+      });
+
+      document.getElementById('parts-counter').textContent = `${totalMeshes} PEÇAS`;
+      state.currentJSON = spec;
+      document.getElementById('json-editor').value = JSON.stringify(spec, null, 2);
+      setJsonStatus(true, 'Válido');
+      applyThemeHex(effectiveColor);
+    }
+
+    function getEffectiveColor(fallback) {
+      if (state.activeMode === 'ai_core' && AI_STATE_MAP[state.aiState]) {
+        return AI_STATE_MAP[state.aiState].color;
+      }
+      return state.colorHex || fallback || '#00f0ff';
+    }
+
+    function applyThemeHex(hex) {
+      document.documentElement.style.setProperty('--holo-accent', hex);
+      document.documentElement.style.setProperty('--holo-accent-soft', `${hex}24`);
+      document.getElementById('color-hex-label').textContent = hex.toLowerCase();
+      holoMaterials.forEach(m => m.uniforms.uColor.value.set(hex));
+      if (wireMat) wireMat.color.set(hex);
+      if (floorGrid) floorGrid.material.color.set(hex);
+    }
+
+    function setJsonStatus(ok, msg) {
+      const el = document.getElementById('json-status');
+      el.textContent = msg;
+      el.className = `text-[10px] font-mono-code ${ok ? 'text-emerald-400' : 'text-rose-400'}`;
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('opacity-0');
+      setTimeout(() => t.classList.add('opacity-0'), 1800);
+    }
+
+    // =========================================================
+    // 6. INICIALIZAÇÃO THREE.JS & UI
+    // =========================================================
+    function initThree() {
+      const container = document.getElementById('canvas-container');
+      try {
+        scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x04070d, 0.025);
+        camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 120);
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        container.appendChild(renderer.domElement);
+      } catch (e) {
+        document.getElementById('webgl-fallback').classList.remove('hidden');
+        return false;
+      }
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.minDistance = 2.5;
+      controls.maxDistance = 28;
+      clock = new THREE.Clock();
+
+      wireMat = new THREE.LineBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending });
+      floorGrid = new THREE.GridHelper(28, 28, 0x00f0ff, 0x112445);
+      floorGrid.material.transparent = true;
+      floorGrid.material.opacity = 0.22;
+      scene.add(floorGrid);
+
+      compiledRoot = new THREE.Group();
+      scene.add(compiledRoot);
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+      return true;
+    }
+
+    function renderCatalog() {
+      const list = document.getElementById('catalog-list');
+      list.innerHTML = '';
+      const categories = [...new Set(MODES.map(m => m.category))];
+      categories.forEach(cat => {
+        const block = document.createElement('div');
+        const h = document.createElement('div');
+        h.className = 'text-[9.5px] font-mono-code uppercase tracking-wider text-slate-400 mb-1.5';
+        h.textContent = cat;
+        block.appendChild(h);
+
+        const grid = document.createElement('div');
+        grid.className = 'grid grid-cols-1 gap-1.5';
+        MODES.filter(m => m.category === cat).forEach(m => {
+          const btn = document.createElement('button');
+          btn.dataset.modeId = m.id;
+          btn.className = `mode-btn rounded-xl px-2.5 py-2 text-left text-[11px] font-medium text-slate-200 ${m.id === state.activeMode ? 'active' : ''}`;
+          btn.textContent = m.name;
+          btn.addEventListener('click', () => loadMode(m.id));
+          grid.appendChild(btn);
+        });
+        block.appendChild(grid);
+        list.appendChild(block);
+      });
+    }
+
+    function loadMode(modeId) {
+      const mode = MODES.find(m => m.id === modeId) || MODES[0];
+      state.activeMode = mode.id;
+      if (mode.spec.color) state.colorHex = mode.spec.color;
+
+      document.getElementById('active-mode-name').textContent = mode.name;
+      document.getElementById('active-cat-badge').textContent = mode.category.split(' ')[0];
+      document.getElementById('ai-state-bar').classList.toggle('hidden', mode.id !== 'ai_core');
+
+      document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.modeId === mode.id));
+
+      camera.position.set(...mode.cam);
+      controls.target.set(...mode.target);
+      controls.update();
+
+      // Clona spec para não mutar o preset original
+      compileSceneJSON(JSON.parse(JSON.stringify(mode.spec)));
+    }
+
+    function bindEvents() {
+      // Abas do painel direito
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tab = btn.dataset.tab;
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+          document.getElementById('tab-shader').classList.toggle('hidden', tab !== 'shader');
+          document.getElementById('tab-json').classList.toggle('hidden', tab !== 'json');
+          document.getElementById('tab-lego').classList.toggle('hidden', tab !== 'lego');
+        });
+      });
+
+      // Estados da IA no Núcleo Cognitivo
+      document.querySelectorAll('[data-ai-state]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.aiState = btn.dataset.aiState;
+          document.querySelectorAll('[data-ai-state]').forEach(b => b.classList.toggle('active', b === btn));
+          applyThemeHex(AI_STATE_MAP[state.aiState].color);
+        });
+      });
+
+      // Swatches de cor
+      document.querySelectorAll('.color-swatch').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.colorHex = btn.dataset.color;
+          document.querySelectorAll('.color-swatch').forEach(s => { s.classList.remove('border-white'); s.classList.add('border-transparent'); });
+          btn.classList.remove('border-transparent');
+          btn.classList.add('border-white');
+          if (state.currentJSON) state.currentJSON.color = state.colorHex;
+          applyThemeHex(state.colorHex);
+          document.getElementById('json-editor').value = JSON.stringify(state.currentJSON, null, 2);
+        });
+      });
+
+      // Sliders do shader
+      document.getElementById('slider-fresnel').addEventListener('input', e => {
+        state.fresnelIntensity = parseFloat(e.target.value);
+        document.getElementById('val-fresnel').textContent = state.fresnelIntensity.toFixed(2);
+        holoMaterials.forEach(m => m.uniforms.uFresnel.value = state.fresnelIntensity);
+      });
+      document.getElementById('slider-scanline').addEventListener('input', e => {
+        state.scanlineSpeed = parseFloat(e.target.value);
+        document.getElementById('val-scanline').textContent = state.scanlineSpeed.toFixed(1);
+        holoMaterials.forEach(m => m.uniforms.uScanSpeed.value = state.scanlineSpeed);
+      });
+      document.getElementById('slider-speed').addEventListener('input', e => {
+        state.animSpeed = parseFloat(e.target.value);
+        document.getElementById('val-speed').textContent = `${state.animSpeed.toFixed(1)}x`;
+      });
+      document.getElementById('toggle-wireframe').addEventListener('change', e => {
+        state.wireframe = e.target.checked;
+        wireOverlays.forEach(w => w.visible = state.wireframe);
+      });
+      document.getElementById('toggle-autorotate').addEventListener('change', e => {
+        state.autoRotate = e.target.checked;
+        controls.autoRotate = state.autoRotate;
+        controls.autoRotateSpeed = 1.4;
+      });
+
+      // Compilar JSON manual
+      document.getElementById('btn-compile-json').addEventListener('click', () => {
+        try {
+          const parsed = JSON.parse(document.getElementById('json-editor').value);
+          compileSceneJSON(parsed);
+          showToast('JSON compilado na cena 3D!');
+        } catch (err) {
+          setJsonStatus(false, 'Erro de sintaxe');
+          showToast('Erro no JSON: verifique vírgulas e chaves.');
+        }
+      });
+
+      // Copiar JSON (compatível com iFrame)
+      document.getElementById('btn-copy-json').addEventListener('click', () => {
+        const ta = document.createElement('textarea');
+        ta.value = document.getElementById('json-editor').value;
+        ta.style.position = 'fixed'; ta.style.left = '-9999px';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); showToast('JSON copiado!'); } catch { showToast('Falha ao copiar'); }
+        document.body.removeChild(ta);
+      });
+
+      // + LEGO: adiciona peça ao JSON atual
+      document.getElementById('btn-add-lego').addEventListener('click', () => {
+        const type = document.getElementById('lego-type').value;
+        const repMode = document.getElementById('lego-repeat').value;
+        const anim = document.getElementById('lego-anim').value;
+        const count = parseInt(document.getElementById('lego-count').value, 10) || 6;
+        const y = parseFloat(document.getElementById('lego-y').value) || 1.5;
+        const radius = parseFloat(document.getElementById('lego-radius').value) || 2.2;
+
+        const newPart = { type, pos: [0, y, 0] };
+        if (anim !== 'none') newPart.anim = anim;
+        if (repMode !== 'none') {
+          if (repMode === 'array_line') newPart.repeat = { mode: 'array_line', count, step: [1.1, 0, 0] };
+          else if (repMode === 'array_ring') newPart.repeat = { mode: 'array_ring', count, radius };
+          else if (repMode === 'array_grid') newPart.repeat = { mode: 'array_grid', cols: Math.max(2, Math.round(Math.sqrt(count))), rows: Math.max(2, Math.round(Math.sqrt(count))), spacing: radius * 0.65 };
+          else if (repMode === 'helix') newPart.repeat = { mode: 'helix', count, radius, height: 3.2, turns: 2 };
+        }
+
+        const spec = state.currentJSON ? JSON.parse(JSON.stringify(state.currentJSON)) : { name: 'Custom LEGO', color: state.colorHex, parts: [] };
+        if (!Array.isArray(spec.parts)) spec.parts = [];
+        spec.parts.push(newPart);
+        compileSceneJSON(spec);
+        showToast(`Peça ${type} adicionada!`);
+      });
+
+      document.getElementById('btn-clear-lego').addEventListener('click', () => {
+        compileSceneJSON({ name: 'Cena Vazia', color: state.colorHex, parts: [] });
+        showToast('Cena limpa. Adicione peças em + LEGO!');
+      });
+
+      // Aleatorizar variação da estrutura atual
+      document.getElementById('btn-randomize').addEventListener('click', () => {
+        const colors = ['#00f0ff', '#4169e1', '#22c55e', '#fbbf24', '#d946ef'];
+        const anims = ['none', 'spin', 'float', 'pulse', 'orbit'];
+        const spec = state.currentJSON ? JSON.parse(JSON.stringify(state.currentJSON)) : { name: 'Random', color: state.colorHex, parts: [] };
+        state.colorHex = colors[Math.floor(Math.random() * colors.length)];
+        spec.color = state.colorHex;
+        spec.parts.forEach(p => {
+          if (Math.random() > 0.5) p.anim = anims[Math.floor(Math.random() * anims.length)];
+          if (p.repeat && p.repeat.count) p.repeat.count = Math.max(3, Math.min(18, p.repeat.count + (Math.random() > 0.5 ? 2 : -1)));
+        });
+        compileSceneJSON(spec);
+        showToast('Variação aleatória gerada!');
+      });
+
+      // Reset câmera
+      document.getElementById('btn-reset-cam').addEventListener('click', () => {
+        const mode = MODES.find(m => m.id === state.activeMode) || MODES[0];
+        camera.position.set(...mode.cam);
+        controls.target.set(...mode.target);
+        controls.update();
+      });
+
+      // Toggle painéis laterais
+      const catalogPanel = document.getElementById('catalog-panel');
+      const rightPanel = document.getElementById('right-panel');
+      let catOpen = window.innerWidth >= 1024;
+      let rightOpen = window.innerWidth >= 768;
+
+      const syncPanels = () => {
+        catalogPanel.style.transform = catOpen ? 'translateX(0)' : 'translateX(-120%)';
+        catalogPanel.style.opacity = catOpen ? '1' : '0';
+        catalogPanel.style.pointerEvents = catOpen ? 'auto' : 'none';
+
+        rightPanel.style.transform = rightOpen ? 'translateX(0)' : 'translateX(120%)';
+        rightPanel.style.opacity = rightOpen ? '1' : '0';
+        rightPanel.style.pointerEvents = rightOpen ? 'auto' : 'none';
+      };
+      syncPanels();
+
+      document.getElementById('btn-toggle-catalog').addEventListener('click', () => { catOpen = !catOpen; syncPanels(); });
+      document.getElementById('btn-close-catalog').addEventListener('click', () => { catOpen = false; syncPanels(); });
+      document.getElementById('btn-toggle-panel').addEventListener('click', () => { rightOpen = !rightOpen; syncPanels(); });
+      document.getElementById('btn-close-panel').addEventListener('click', () => { rightOpen = false; syncPanels(); });
+    }
+
+    // =========================================================
+    // 7. LOOP DE ANIMAÇÃO
+    // =========================================================
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const aiMult = state.activeMode === 'ai_core' ? (AI_STATE_MAP[state.aiState]?.speed || 1) : 1;
+      const step = dt * state.animSpeed * aiMult;
+      elapsedTime += step;
+
+      holoMaterials.forEach(m => { m.uniforms.uTime.value = elapsedTime; });
+
+      animatedItems.forEach(item => {
+        const t = elapsedTime + item.seed;
+        if (item.anim === 'spin') {
+          item.obj.rotation.y += step * 0.65;
+        } else if (item.anim === 'float') {
+          item.obj.position.y = item.baseY + Math.sin(t * 2.2) * 0.22;
+        } else if (item.anim === 'pulse') {
+          const s = 1 + Math.sin(t * 3.4) * 0.1;
+          item.obj.scale.setScalar(s);
+        } else if (item.anim === 'orbit') {
+          item.obj.rotation.y -= step * 0.55;
+        }
+      });
+
+      controls.update();
+      renderer.render(scene, camera);
+
+      frameCount++;
+      const now = performance.now();
+      if (now - lastFpsCheck >= 500) {
+        document.getElementById('fps-counter').textContent = `${Math.round((frameCount * 1000) / (now - lastFpsCheck))} FPS`;
+        frameCount = 0;
+        lastFpsCheck = now;
+      }
+    }
+
+    window.onload = function () {
+      if (!initThree()) return;
+      renderCatalog();
+      bindEvents();
+      loadMode('ai_core');
+      animate();
+    };
+  </script>
+</body>
+</html>

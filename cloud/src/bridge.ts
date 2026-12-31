@@ -49,7 +49,7 @@ export class SkynetBridge extends DurableObject<Bindings> {
 
     if (path === '/controlar' && request.method === 'POST') {
       const body = await request.json<{ acao: string; instrucao?: string }>()
-      if (!this.agentSocket || this.agentSocket.readyState !== WebSocket.READY_STATE_OPEN) {
+      if (!this.agentSocket || this.agentSocket.readyState !== WebSocket.OPEN) {
         return Response.json({ success: false, error: 'Agente não conectado via WebSocket' }, { status: 404 })
       }
       this.agentSocket.send(JSON.stringify(body))
